@@ -6,6 +6,9 @@
 <meta name="theme-color" content="#b91c1c">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>Krvni pritisak</title>
+<script>
+  document.documentElement.dataset.theme = localStorage.getItem("pritisak.tema") || "auto";
+</script>
 <style>
   :root {
     --bg: #f6f7f9;
@@ -14,6 +17,9 @@
     --muted: #6b7280;
     --accent: #b91c1c;
     --line: #e5e7eb;
+    --field: #ffffff;
+    --ok: #15803d;
+    --warn: #b45309;
     --item-h: 48px;
     --lcd-bg: #0a140a;
     --lcd-on: #39ff6a;
@@ -24,6 +30,19 @@
     src: url("fonts/DSEG7Classic-Bold.woff2") format("woff2");
     font-display: block;
   }
+  /* Tamna tema: prati sistem (data-theme="auto") ili ručni izbor */
+  :root[data-theme="dark"] {
+    --bg: #0f1115; --card: #1a1d23; --text: #e5e7eb; --muted: #9ca3af;
+    --accent: #dc2626; --line: #2d323b; --field: #232730; --ok: #4ade80; --warn: #fbbf24;
+    color-scheme: dark;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #0f1115; --card: #1a1d23; --text: #e5e7eb; --muted: #9ca3af;
+      --accent: #dc2626; --line: #2d323b; --field: #232730; --ok: #4ade80; --warn: #fbbf24;
+      color-scheme: dark;
+    }
+  }
   * { box-sizing: border-box; }
   body {
     margin: 0;
@@ -33,7 +52,13 @@
     padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
   }
   main { max-width: 480px; margin: 0 auto; padding: 16px; }
+  header { position: relative; }
   h1 { font-size: 1.4rem; margin: 8px 0 16px; text-align: center; }
+  .theme {
+    position: absolute; right: 0; top: 50%; transform: translateY(-50%);
+    background: var(--card); color: var(--text); border: 1px solid var(--line);
+    border-radius: 999px; padding: 6px 10px; font-size: 1rem; cursor: pointer;
+  }
   .card {
     background: var(--card);
     border-radius: 16px;
@@ -109,18 +134,18 @@
   }
   button.save:active { transform: scale(.98); }
   .toast {
-    text-align: center; color: #15803d; min-height: 1.4em; margin-top: 8px; font-size: .95rem;
+    text-align: center; color: var(--ok); min-height: 1.4em; margin-top: 8px; font-size: .95rem;
   }
   .when { margin-top: 16px; }
   .when label { display: block; font-weight: 600; margin-bottom: 6px; }
   .when-row { display: flex; gap: 8px; }
   .when-row input {
     flex: 1; min-width: 0; padding: 10px; font-size: 1rem;
-    border: 1px solid var(--line); border-radius: 10px; background: #fff; color: var(--text);
+    border: 1px solid var(--line); border-radius: 10px; background: var(--field); color: var(--text);
   }
-  .now { padding: 0 14px; border: 1px solid var(--line); border-radius: 10px; background: #fff; cursor: pointer; }
+  .now { padding: 0 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--field); color: var(--text); cursor: pointer; }
   .when-note { color: var(--muted); font-size: .85rem; margin-top: 4px; }
-  .when-note.past { color: #b45309; }
+  .when-note.past { color: var(--warn); }
   h2 { font-size: 1.1rem; margin: 0 0 8px; }
   ul.entries { list-style: none; margin: 0; padding: 0; }
   ul.entries li {
@@ -148,13 +173,16 @@
   .empty { color: var(--muted); text-align: center; padding: 12px 0; }
   .tools { display: flex; gap: 8px; margin-top: 12px; }
   .tools button {
-    flex: 1; padding: 10px; border-radius: 10px; border: 1px solid var(--line); background: #fff; cursor: pointer;
+    flex: 1; padding: 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--field); color: var(--text); cursor: pointer;
   }
 </style>
 </head>
 <body>
 <main>
-  <h1>Krvni pritisak</h1>
+  <header>
+    <h1>Krvni pritisak</h1>
+    <button class="theme" id="theme" type="button" title="Tema"></button>
+  </header>
 
   <section class="card">
     <div class="pickers">
@@ -343,6 +371,31 @@
     a.click();
     URL.revokeObjectURL(a.href);
   });
+
+  // Izbor teme: Auto (prati telefon) → Tamna → Svetla
+  const THEMES = [
+    { id: "auto", icon: "🌓", label: "Tema: automatski (prati telefon)" },
+    { id: "dark", icon: "🌙", label: "Tema: tamna" },
+    { id: "light", icon: "☀️", label: "Tema: svetla" }
+  ];
+  const themeBtn = document.getElementById("theme");
+  const themeMeta = document.querySelector('meta[name="theme-color"]');
+  function applyTheme(id) {
+    const t = THEMES.find((x) => x.id === id) || THEMES[0];
+    document.documentElement.dataset.theme = t.id;
+    localStorage.setItem("pritisak.tema", t.id);
+    themeBtn.textContent = t.icon;
+    themeBtn.title = t.label;
+    themeBtn.setAttribute("aria-label", t.label);
+    const dark = t.id === "dark" || (t.id === "auto" && matchMedia("(prefers-color-scheme: dark)").matches);
+    themeMeta.content = dark ? "#0f1115" : "#b91c1c";
+  }
+  themeBtn.addEventListener("click", () => {
+    const i = THEMES.findIndex((x) => x.id === document.documentElement.dataset.theme);
+    applyTheme(THEMES[(i + 1) % THEMES.length].id);
+  });
+  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => applyTheme(document.documentElement.dataset.theme));
+  applyTheme(document.documentElement.dataset.theme);
 
   render();
 })();

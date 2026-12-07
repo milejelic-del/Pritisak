@@ -6,6 +6,7 @@ Jednostavna aplikacija za beleženje krvnog pritiska.
 - Desni roler: donji (dijastolni) pritisak, podrazumevano **80**
 - Dugme **Upiši** čuva merenje sa trenutnim datumom i vremenom
 - Polje **Datum i vreme** omogućava retroaktivni unos (dugme **Sada** vraća na trenutno vreme)
+- Tamna tema: prati podešavanje telefona, a dugme gore desno menja Auto 🌓 / Tamna 🌙 / Svetla ☀️
 - Istorija merenja sa bojom (zeleno normalno, narandžasto povišeno, crveno visoko, plavo nisko), brisanje i izvoz u CSV
 
 Podaci se čuvaju u pregledaču na uređaju (localStorage), bez servera.
