@@ -6,6 +6,10 @@
 <meta name="theme-color" content="#b91c1c">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>Krvni pritisak</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/svg+xml" href="icons/logo.svg">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <script>
   document.documentElement.dataset.theme = localStorage.getItem("pritisak.tema") || "auto";
 </script>
@@ -172,6 +176,7 @@
   }
   .empty { color: var(--muted); text-align: center; padding: 12px 0; }
   .tools { display: flex; gap: 8px; margin-top: 12px; }
+  .tools button[hidden] { display: none; }
   .tools button {
     flex: 1; padding: 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--field); color: var(--text); cursor: pointer;
   }
@@ -213,6 +218,7 @@
     <ul class="entries" id="list"></ul>
     <div class="tools">
       <button id="export">Izvezi CSV</button>
+      <button id="install" hidden>📲 Instaliraj aplikaciju</button>
     </div>
   </section>
 </main>
@@ -396,6 +402,26 @@
   });
   matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => applyTheme(document.documentElement.dataset.theme));
   applyTheme(document.documentElement.dataset.theme);
+
+  // Instalacija na telefon (Android: "Instaliraj aplikaciju")
+  if ("serviceWorker" in navigator && location.protocol !== "file:") {
+    navigator.serviceWorker.register("sw.js");
+  }
+  let installPrompt = null;
+  const installBtn = document.getElementById("install");
+  window.addEventListener("beforeinstallprompt", (e) => {
+    e.preventDefault();
+    installPrompt = e;
+    installBtn.hidden = false;
+  });
+  installBtn.addEventListener("click", async () => {
+    if (!installPrompt) return;
+    installPrompt.prompt();
+    await installPrompt.userChoice;
+    installPrompt = null;
+    installBtn.hidden = true;
+  });
+  window.addEventListener("appinstalled", () => { installBtn.hidden = true; });
 
   render();
 })();

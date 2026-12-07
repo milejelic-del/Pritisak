@@ -13,3 +13,8 @@ Podaci se čuvaju u pregledaču na uređaju (localStorage), bez servera.
 
 ## Pokretanje
 Otvorite `index.html` u pregledaču, ili uključite GitHub Pages (Settings → Pages → Deploy from branch → `main` / root) i aplikacija će biti na `https://<korisnik>.github.io/pritisak/`. Na telefonu je možete dodati na početni ekran („Dodaj na početni ekran“).
+
+## Instalacija na Androidu
+Otvorite aplikaciju u Chrome-u na telefonu i dodirnite dugme **📲 Instaliraj aplikaciju** (ili meni ⋮ → „Instaliraj aplikaciju“ / „Dodaj na početni ekran“). Ikonica se pojavljuje na početnom ekranu, aplikacija se otvara preko celog ekrana i radi i bez interneta.
+
+Posle izmene fajlova povećajte verziju `CACHE` u `sw.js` (npr. `pritisak-v2`) da bi telefoni preuzeli novu verziju.
