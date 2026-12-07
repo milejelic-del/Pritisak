@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="sr-Latn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#b91c1c">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Krvni pritisak</title>
+<style>
+  :root {
+    --bg: #f6f7f9;
+    --card: #ffffff;
+    --text: #1f2937;
+    --muted: #6b7280;
+    --accent: #b91c1c;
+    --line: #e5e7eb;
+    --item-h: 48px;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
+  }
+  main { max-width: 480px; margin: 0 auto; padding: 16px; }
+  h1 { font-size: 1.4rem; margin: 8px 0 16px; text-align: center; }
+  .card {
+    background: var(--card);
+    border-radius: 16px;
+    padding: 16px;
+    box-shadow: 0 1px 3px rgba(0,0,0,.08);
+    margin-bottom: 16px;
+  }
+  .pickers { display: flex; gap: 16px; justify-content: center; align-items: flex-start; }
+  .picker-col { flex: 1; max-width: 160px; text-align: center; }
+  .picker-label { font-weight: 600; margin-bottom: 8px; }
+  .picker-label small { display: block; font-weight: 400; color: var(--muted); font-size: .8rem; }
+  .picker {
+    position: relative;
+    height: calc(var(--item-h) * 5);
+    overflow-y: scroll;
+    scroll-snap-type: y mandatory;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    border-radius: 12px;
+    background: #fafafa;
+    outline: none;
+    -webkit-mask-image: linear-gradient(to bottom, transparent, #000 30%, #000 70%, transparent);
+            mask-image: linear-gradient(to bottom, transparent, #000 30%, #000 70%, transparent);
+  }
+  .picker::-webkit-scrollbar { display: none; }
+  .picker-wrap { position: relative; }
+  .picker-wrap::before {
+    content: "";
+    position: absolute;
+    left: 0; right: 0;
+    top: calc(var(--item-h) * 2);
+    height: var(--item-h);
+    border-top: 2px solid var(--accent);
+    border-bottom: 2px solid var(--accent);
+    pointer-events: none;
+    z-index: 1;
+  }
+  .picker .pad { height: calc(var(--item-h) * 2); }
+  .picker .item {
+    height: var(--item-h);
+    line-height: var(--item-h);
+    font-size: 1.5rem;
+    color: var(--muted);
+    scroll-snap-align: center;
+    user-select: none;
+    cursor: pointer;
+  }
+  .picker .item.selected { color: var(--text); font-size: 2rem; font-weight: 700; }
+  .slash { align-self: center; font-size: 2rem; color: var(--muted); padding-top: 28px; }
+  button.save {
+    display: block;
+    width: 100%;
+    margin-top: 16px;
+    padding: 16px;
+    font-size: 1.2rem;
+    font-weight: 700;
+    color: #fff;
+    background: var(--accent);
+    border: none;
+    border-radius: 12px;
+    cursor: pointer;
+  }
+  button.save:active { transform: scale(.98); }
+  .toast {
+    text-align: center; color: #15803d; min-height: 1.4em; margin-top: 8px; font-size: .95rem;
+  }
+  h2 { font-size: 1.1rem; margin: 0 0 8px; }
+  ul.entries { list-style: none; margin: 0; padding: 0; }
+  ul.entries li {
+    display: flex; align-items: center; gap: 12px;
+    padding: 10px 0; border-bottom: 1px solid var(--line);
+  }
+  ul.entries li:last-child { border-bottom: none; }
+  .val { font-size: 1.25rem; font-weight: 700; min-width: 90px; }
+  .meta { flex: 1; color: var(--muted); font-size: .9rem; }
+  .dot { width: 10px; height: 10px; border-radius: 50%; flex: none; }
+  .del {
+    background: none; border: none; color: var(--muted); font-size: 1.2rem; cursor: pointer; padding: 4px 8px;
+  }
+  .empty { color: var(--muted); text-align: center; padding: 12px 0; }
+  .tools { display: flex; gap: 8px; margin-top: 12px; }
+  .tools button {
+    flex: 1; padding: 10px; border-radius: 10px; border: 1px solid var(--line); background: #fff; cursor: pointer;
+  }
+</style>
+</head>
+<body>
+<main>
+  <h1>Krvni pritisak</h1>
+
+  <section class="card">
+    <div class="pickers">
+      <div class="picker-col">
+        <div class="picker-label">Gornji<small>sistolni</small></div>
+        <div class="picker-wrap"><div class="picker" id="sys" tabindex="0" aria-label="Gornji pritisak"></div></div>
+      </div>
+      <div class="slash">/</div>
+      <div class="picker-col">
+        <div class="picker-label">Donji<small>dijastolni</small></div>
+        <div class="picker-wrap"><div class="picker" id="dia" tabindex="0" aria-label="Donji pritisak"></div></div>
+      </div>
+    </div>
+    <button class="save" id="save">Upiši</button>
+    <div class="toast" id="toast"></div>
+  </section>
+
+  <section class="card">
+    <h2>Istorija merenja</h2>
+    <ul class="entries" id="list"></ul>
+    <div class="tools">
+      <button id="export">Izvezi CSV</button>
+    </div>
+  </section>
+</main>
+
+<script>
+(function () {
+  const STORAGE_KEY = "pritisak.unosi";
+  const ITEM_H = 48;
+
+  function buildPicker(el, min, max, initial) {
+    const top = document.createElement("div"); top.className = "pad";
+    el.appendChild(top);
+    for (let v = min; v <= max; v++) {
+      const d = document.createElement("div");
+      d.className = "item";
+      d.textContent = v;
+      d.dataset.value = v;
+      d.addEventListener("click", () => setValue(v));
+      el.appendChild(d);
+    }
+    const bottom = document.createElement("div"); bottom.className = "pad";
+    el.appendChild(bottom);
+
+    const items = el.querySelectorAll(".item");
+    let current = initial;
+
+    function highlight() {
+      const idx = Math.round(el.scrollTop / ITEM_H);
+      const clamped = Math.max(0, Math.min(items.length - 1, idx));
+      current = min + clamped;
+      items.forEach((it, i) => it.classList.toggle("selected", i === clamped));
+    }
+    function setValue(v, smooth = true) {
+      el.scrollTo({ top: (v - min) * ITEM_H, behavior: smooth ? "smooth" : "auto" });
+    }
+    el.addEventListener("scroll", () => requestAnimationFrame(highlight), { passive: true });
+    el.addEventListener("keydown", (e) => {
+      if (e.key === "ArrowUp") { e.preventDefault(); setValue(Math.max(min, current - 1)); }
+      if (e.key === "ArrowDown") { e.preventDefault(); setValue(Math.min(max, current + 1)); }
+    });
+
+    setValue(initial, false);
+    highlight();
+    return { get value() { return current; }, setValue };
+  }
+
+  const sys = buildPicker(document.getElementById("sys"), 60, 250, 120);
+  const dia = buildPicker(document.getElementById("dia"), 30, 150, 80);
+
+  function load() {
+    try { return JSON.parse(localStorage.getItem(STORAGE_KEY)) || []; }
+    catch (e) { return []; }
+  }
+  function store(entries) { localStorage.setItem(STORAGE_KEY, JSON.stringify(entries)); }
+
+  // Boja prema kategoriji (orijentaciono)
+  function color(s, d) {
+    if (s >= 140 || d >= 90) return "#dc2626";
+    if (s >= 130 || d >= 85) return "#f59e0b";
+    if (s < 90 || d < 60) return "#3b82f6";
+    return "#16a34a";
+  }
+
+  const fmt = new Intl.DateTimeFormat("sr-Latn-RS", {
+    day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit"
+  });
+
+  function render() {
+    const list = document.getElementById("list");
+    const entries = load();
+    list.innerHTML = "";
+    if (!entries.length) {
+      list.innerHTML = '<li class="empty">Još nema upisanih merenja.</li>';
+      return;
+    }
+    entries.slice().sort((a, b) => b.vreme.localeCompare(a.vreme)).forEach((e) => {
+      const li = document.createElement("li");
+      li.innerHTML =
+        '<span class="dot" style="background:' + color(e.gornji, e.donji) + '"></span>' +
+        '<span class="val">' + e.gornji + " / " + e.donji + "</span>" +
+        '<span class="meta">' + fmt.format(new Date(e.vreme)) + "</span>";
+      const del = document.createElement("button");
+      del.className = "del"; del.title = "Obriši"; del.textContent = "✕";
+      del.addEventListener("click", () => {
+        if (confirm("Obrisati merenje " + e.gornji + "/" + e.donji + "?")) {
+          store(load().filter((x) => x.id !== e.id));
+          render();
+        }
+      });
+      li.appendChild(del);
+      list.appendChild(li);
+    });
+  }
+
+  let toastTimer;
+  document.getElementById("save").addEventListener("click", () => {
+    const now = new Date();
+    const entry = {
+      id: now.getTime() + "-" + Math.random().toString(36).slice(2, 7),
+      gornji: sys.value,
+      donji: dia.value,
+      vreme: now.toISOString()
+    };
+    const entries = load(); entries.push(entry); store(entries);
+    render();
+    const t = document.getElementById("toast");
+    t.textContent = "Upisano: " + entry.gornji + "/" + entry.donji + " (" + fmt.format(now) + ")";
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => (t.textContent = ""), 3000);
+  });
+
+  document.getElementById("export").addEventListener("click", () => {
+    const rows = [["Datum i vreme", "Gornji", "Donji"]].concat(
+      load().sort((a, b) => a.vreme.localeCompare(b.vreme))
+        .map((e) => [fmt.format(new Date(e.vreme)), e.gornji, e.donji])
+    );
+    const csv = rows.map((r) => r.map((c) => '"' + String(c).replace(/"/g, '""') + '"').join(";")).join("\n");
+    const blob = new Blob(["﻿" + csv], { type: "text/csv;charset=utf-8" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "krvni-pritisak.csv";
+    a.click();
+    URL.revokeObjectURL(a.href);
+  });
+
+  render();
+})();
+</script>
+</body>
+</html>
