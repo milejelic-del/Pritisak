@@ -15,6 +15,14 @@
     --accent: #b91c1c;
     --line: #e5e7eb;
     --item-h: 48px;
+    --lcd-bg: #0a140a;
+    --lcd-on: #39ff6a;
+    --lcd-dim: rgba(57, 255, 106, .28);
+  }
+  @font-face {
+    font-family: "DSEG7";
+    src: url("fonts/DSEG7Classic-Bold.woff2") format("woff2");
+    font-display: block;
   }
   * { box-sizing: border-box; }
   body {
@@ -45,21 +53,27 @@
     -webkit-overflow-scrolling: touch;
     scrollbar-width: none;
     border-radius: 12px;
-    background: #fafafa;
+    background: var(--lcd-bg);
+    box-shadow: inset 0 0 18px rgba(0,0,0,.9), inset 0 0 2px rgba(57,255,106,.3);
     outline: none;
-    -webkit-mask-image: linear-gradient(to bottom, transparent, #000 30%, #000 70%, transparent);
-            mask-image: linear-gradient(to bottom, transparent, #000 30%, #000 70%, transparent);
   }
   .picker::-webkit-scrollbar { display: none; }
-  .picker-wrap { position: relative; }
+  .picker-wrap { position: relative; border-radius: 12px; overflow: hidden; border: 3px solid #2b2b2b; }
+  .picker-wrap::after {
+    content: "";
+    position: absolute; inset: 0;
+    pointer-events: none;
+    background: linear-gradient(to bottom, var(--lcd-bg) 0%, transparent 35%, transparent 65%, var(--lcd-bg) 100%);
+  }
   .picker-wrap::before {
     content: "";
     position: absolute;
     left: 0; right: 0;
     top: calc(var(--item-h) * 2);
     height: var(--item-h);
-    border-top: 2px solid var(--accent);
-    border-bottom: 2px solid var(--accent);
+    border-top: 1px solid var(--lcd-dim);
+    border-bottom: 1px solid var(--lcd-dim);
+    background: rgba(57,255,106,.06);
     pointer-events: none;
     z-index: 1;
   }
@@ -67,13 +81,18 @@
   .picker .item {
     height: var(--item-h);
     line-height: var(--item-h);
-    font-size: 1.5rem;
-    color: var(--muted);
+    font-family: "DSEG7", monospace;
+    font-size: 1.2rem;
+    color: var(--lcd-dim);
     scroll-snap-align: center;
     user-select: none;
     cursor: pointer;
   }
-  .picker .item.selected { color: var(--text); font-size: 2rem; font-weight: 700; }
+  .picker .item.selected {
+    color: var(--lcd-on);
+    font-size: 1.7rem;
+    text-shadow: 0 0 6px rgba(57,255,106,.8), 0 0 16px rgba(57,255,106,.45);
+  }
   .slash { align-self: center; font-size: 2rem; color: var(--muted); padding-top: 28px; }
   button.save {
     display: block;
@@ -92,6 +111,16 @@
   .toast {
     text-align: center; color: #15803d; min-height: 1.4em; margin-top: 8px; font-size: .95rem;
   }
+  .when { margin-top: 16px; }
+  .when label { display: block; font-weight: 600; margin-bottom: 6px; }
+  .when-row { display: flex; gap: 8px; }
+  .when-row input {
+    flex: 1; min-width: 0; padding: 10px; font-size: 1rem;
+    border: 1px solid var(--line); border-radius: 10px; background: #fff; color: var(--text);
+  }
+  .now { padding: 0 14px; border: 1px solid var(--line); border-radius: 10px; background: #fff; cursor: pointer; }
+  .when-note { color: var(--muted); font-size: .85rem; margin-top: 4px; }
+  .when-note.past { color: #b45309; }
   h2 { font-size: 1.1rem; margin: 0 0 8px; }
   ul.entries { list-style: none; margin: 0; padding: 0; }
   ul.entries li {
@@ -99,7 +128,18 @@
     padding: 10px 0; border-bottom: 1px solid var(--line);
   }
   ul.entries li:last-child { border-bottom: none; }
-  .val { font-size: 1.25rem; font-weight: 700; min-width: 90px; }
+  .val {
+    font-family: "DSEG7", monospace;
+    font-size: 1rem;
+    min-width: 112px;
+    text-align: center;
+    padding: 6px 8px;
+    border-radius: 6px;
+    background: var(--lcd-bg);
+    color: var(--lcd-on);
+    text-shadow: 0 0 5px rgba(57,255,106,.7);
+  }
+  .val .sep { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: var(--lcd-dim); margin: 0 4px; }
   .meta { flex: 1; color: var(--muted); font-size: .9rem; }
   .dot { width: 10px; height: 10px; border-radius: 50%; flex: none; }
   .del {
@@ -127,6 +167,14 @@
         <div class="picker-label">Donji<small>dijastolni</small></div>
         <div class="picker-wrap"><div class="picker" id="dia" tabindex="0" aria-label="Donji pritisak"></div></div>
       </div>
+    </div>
+    <div class="when">
+      <label for="when">Datum i vreme</label>
+      <div class="when-row">
+        <input type="datetime-local" id="when">
+        <button type="button" id="now" class="now">Sada</button>
+      </div>
+      <div class="when-note" id="whenNote">Upisuje se trenutno vreme.</div>
     </div>
     <button class="save" id="save">Upiši</button>
     <div class="toast" id="toast"></div>
@@ -216,7 +264,7 @@
       const li = document.createElement("li");
       li.innerHTML =
         '<span class="dot" style="background:' + color(e.gornji, e.donji) + '"></span>' +
-        '<span class="val">' + e.gornji + " / " + e.donji + "</span>" +
+        '<span class="val">' + e.gornji + '<span class="sep">/</span>' + e.donji + "</span>" +
         '<span class="meta">' + fmt.format(new Date(e.vreme)) + "</span>";
       const del = document.createElement("button");
       del.className = "del"; del.title = "Obriši"; del.textContent = "✕";
@@ -231,9 +279,42 @@
     });
   }
 
+  // Datum i vreme: podrazumevano "sada", može se promeniti unazad
+  const whenEl = document.getElementById("when");
+  const whenNote = document.getElementById("whenNote");
+  let whenEdited = false;
+  function toLocalInput(d) {
+    const z = (n) => String(n).padStart(2, "0");
+    return d.getFullYear() + "-" + z(d.getMonth() + 1) + "-" + z(d.getDate()) + "T" + z(d.getHours()) + ":" + z(d.getMinutes());
+  }
+  function resetWhen() {
+    whenEdited = false;
+    whenEl.value = toLocalInput(new Date());
+    whenEl.max = whenEl.value;
+    whenNote.textContent = "Upisuje se trenutno vreme.";
+    whenNote.classList.remove("past");
+  }
+  whenEl.addEventListener("input", () => {
+    whenEdited = !!whenEl.value;
+    if (!whenEdited) { resetWhen(); return; }
+    whenNote.textContent = "Retroaktivni unos: " + fmt.format(new Date(whenEl.value));
+    whenNote.classList.add("past");
+  });
+  document.getElementById("now").addEventListener("click", resetWhen);
+  // Dok vreme nije ručno menjano, drži ga na "sada"
+  setInterval(() => { if (!whenEdited) resetWhen(); }, 30000);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden && !whenEdited) resetWhen(); });
+  resetWhen();
+
   let toastTimer;
   document.getElementById("save").addEventListener("click", () => {
-    const now = new Date();
+    let now = new Date();
+    if (whenEdited) {
+      const chosen = new Date(whenEl.value);
+      if (isNaN(chosen)) { alert("Neispravan datum."); return; }
+      if (chosen > now) { alert("Datum ne može biti u budućnosti."); return; }
+      now = chosen;
+    }
     const entry = {
       id: now.getTime() + "-" + Math.random().toString(36).slice(2, 7),
       gornji: sys.value,
@@ -242,6 +323,7 @@
     };
     const entries = load(); entries.push(entry); store(entries);
     render();
+    resetWhen();
     const t = document.getElementById("toast");
     t.textContent = "Upisano: " + entry.gornji + "/" + entry.donji + " (" + fmt.format(now) + ")";
     clearTimeout(toastTimer);
