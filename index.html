@@ -92,6 +92,16 @@
   .toast {
     text-align: center; color: #15803d; min-height: 1.4em; margin-top: 8px; font-size: .95rem;
   }
+  .when { margin-top: 16px; }
+  .when label { display: block; font-weight: 600; margin-bottom: 6px; }
+  .when-row { display: flex; gap: 8px; }
+  .when-row input {
+    flex: 1; min-width: 0; padding: 10px; font-size: 1rem;
+    border: 1px solid var(--line); border-radius: 10px; background: #fff; color: var(--text);
+  }
+  .now { padding: 0 14px; border: 1px solid var(--line); border-radius: 10px; background: #fff; cursor: pointer; }
+  .when-note { color: var(--muted); font-size: .85rem; margin-top: 4px; }
+  .when-note.past { color: #b45309; }
   h2 { font-size: 1.1rem; margin: 0 0 8px; }
   ul.entries { list-style: none; margin: 0; padding: 0; }
   ul.entries li {
@@ -127,6 +137,14 @@
         <div class="picker-label">Donji<small>dijastolni</small></div>
         <div class="picker-wrap"><div class="picker" id="dia" tabindex="0" aria-label="Donji pritisak"></div></div>
       </div>
+    </div>
+    <div class="when">
+      <label for="when">Datum i vreme</label>
+      <div class="when-row">
+        <input type="datetime-local" id="when">
+        <button type="button" id="now" class="now">Sada</button>
+      </div>
+      <div class="when-note" id="whenNote">Upisuje se trenutno vreme.</div>
     </div>
     <button class="save" id="save">Upiši</button>
     <div class="toast" id="toast"></div>
@@ -231,9 +249,42 @@
     });
   }
 
+  // Datum i vreme: podrazumevano "sada", može se promeniti unazad
+  const whenEl = document.getElementById("when");
+  const whenNote = document.getElementById("whenNote");
+  let whenEdited = false;
+  function toLocalInput(d) {
+    const z = (n) => String(n).padStart(2, "0");
+    return d.getFullYear() + "-" + z(d.getMonth() + 1) + "-" + z(d.getDate()) + "T" + z(d.getHours()) + ":" + z(d.getMinutes());
+  }
+  function resetWhen() {
+    whenEdited = false;
+    whenEl.value = toLocalInput(new Date());
+    whenEl.max = whenEl.value;
+    whenNote.textContent = "Upisuje se trenutno vreme.";
+    whenNote.classList.remove("past");
+  }
+  whenEl.addEventListener("input", () => {
+    whenEdited = !!whenEl.value;
+    if (!whenEdited) { resetWhen(); return; }
+    whenNote.textContent = "Retroaktivni unos: " + fmt.format(new Date(whenEl.value));
+    whenNote.classList.add("past");
+  });
+  document.getElementById("now").addEventListener("click", resetWhen);
+  // Dok vreme nije ručno menjano, drži ga na "sada"
+  setInterval(() => { if (!whenEdited) resetWhen(); }, 30000);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden && !whenEdited) resetWhen(); });
+  resetWhen();
+
   let toastTimer;
   document.getElementById("save").addEventListener("click", () => {
-    const now = new Date();
+    let now = new Date();
+    if (whenEdited) {
+      const chosen = new Date(whenEl.value);
+      if (isNaN(chosen)) { alert("Neispravan datum."); return; }
+      if (chosen > now) { alert("Datum ne može biti u budućnosti."); return; }
+      now = chosen;
+    }
     const entry = {
       id: now.getTime() + "-" + Math.random().toString(36).slice(2, 7),
       gornji: sys.value,
@@ -242,6 +293,7 @@
     };
     const entries = load(); entries.push(entry); store(entries);
     render();
+    resetWhen();
     const t = document.getElementById("toast");
     t.textContent = "Upisano: " + entry.gornji + "/" + entry.donji + " (" + fmt.format(now) + ")";
     clearTimeout(toastTimer);
